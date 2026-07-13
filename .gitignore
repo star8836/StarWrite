@@ -1,0 +1,33 @@
+# Dependencies and build outputs
+**/node_modules/
+**/.next/
+**/target/
+**/dist/
+
+# Runtime data
+**/uploads/
+**/*.log
+**/logs/
+
+# Local/private configuration
+**/.env
+**/.env.local
+**/.env.production
+**/.env.development
+!**/.env.example
+**/application-local.yml
+**/application-prod.yml
+
+# IDE and operating system files
+**/.idea/
+**/.run/
+**/.vscode/
+**/.DS_Store
+**/Thumbs.db
+**/tsconfig.tsbuildinfo
+
+# Secrets and certificates
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks

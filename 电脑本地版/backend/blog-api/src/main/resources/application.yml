@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: blog-platform
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/blog_platform?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:请填写您的数据库密码}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  sql:
+    init:
+      mode: always
+      continue-on-error: false
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000ms
+
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+# MyBatis-Plus
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+# JWT
+jwt:
+  secret: ${JWT_SECRET:请填写您的至少32位JWT密钥}
+  expiration: 86400000
+
+# DeepSeek API
+ai:
+  deepseek:
+    api-key: ${DEEPSEEK_API_KEY:请填写您的DeepSeek_API_Key}
+    url: https://api.deepseek.com/v1/chat/completions
+    model: deepseek-chat
+
+# Knife4j
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+server:
+  port: 8080
+
+app:
+  upload-dir: ${UPLOAD_DIR:uploads}

@@ -1,0 +1,122 @@
+'use client';
+
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+
+export interface SegmentOption<T extends string> {
+  value: T;
+  label: ReactNode;
+  ariaLabel?: string;
+}
+
+interface DragSegmentedProps<T extends string> {
+  options: SegmentOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+  ariaLabel?: string;
+}
+
+export default function DragSegmented<T extends string>({ options, value, onChange, className = '', ariaLabel }: DragSegmentedProps<T>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const startXRef = useRef(0);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [clicking, setClicking] = useState(false);
+  const [clickPulse, setClickPulse] = useState<T | null>(null);
+  const [indicator, setIndicator] = useState({ left: 3, width: 0 });
+
+  const snapToValue = useCallback(() => {
+    if (dragging || !rootRef.current) return;
+    const rootRect = rootRef.current.getBoundingClientRect();
+    const button = rootRef.current.querySelector(`[data-segment="${value}"]`) as HTMLElement | null;
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    setIndicator({ left: rect.left - rootRect.left + rootRef.current.scrollLeft, width: rect.width });
+  }, [dragging, value]);
+
+  useEffect(() => {
+    snapToValue();
+    const observer = new ResizeObserver(snapToValue);
+    if (rootRef.current) observer.observe(rootRef.current);
+    return () => observer.disconnect();
+  }, [options.length, snapToValue]);
+
+  function updateFromPointer(clientX: number) {
+    const root = rootRef.current;
+    if (!root) return;
+    const rootRect = root.getBoundingClientRect();
+    const buttons = Array.from(root.querySelectorAll<HTMLElement>('[data-segment]'));
+    if (!buttons.length) return;
+    const nearest = buttons.reduce((best, button) => {
+      const rect = button.getBoundingClientRect();
+      const distance = Math.abs(clientX - (rect.left + rect.width / 2));
+      return distance < best.distance ? { button, rect, distance } : best;
+    }, { button: buttons[0], rect: buttons[0].getBoundingClientRect(), distance: Number.POSITIVE_INFINITY });
+    const width = nearest.rect.width;
+    const left = Math.max(3, Math.min(root.scrollWidth - width - 3, clientX - rootRect.left + root.scrollLeft - width / 2));
+    setIndicator({ left, width });
+    const next = nearest.button.dataset.segment as T;
+    if (next !== value) onChange(next);
+  }
+
+  function valueFromPointer(clientX: number): T | null {
+    const root = rootRef.current;
+    if (!root) return null;
+    const buttons = Array.from(root.querySelectorAll<HTMLElement>('[data-segment]'));
+    if (!buttons.length) return null;
+    return buttons.reduce((best, button) => {
+      const rect = button.getBoundingClientRect();
+      const distance = Math.abs(clientX - (rect.left + rect.width / 2));
+      return distance < best.distance ? { value: button.dataset.segment as T, distance } : best;
+    }, { value: buttons[0].dataset.segment as T, distance: Number.POSITIVE_INFINITY }).value;
+  }
+
+  function pointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    draggingRef.current = false;
+    startXRef.current = event.clientX;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function pointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (!draggingRef.current && Math.abs(event.clientX - startXRef.current) < 5) return;
+    if (!draggingRef.current) {
+      draggingRef.current = true;
+      setDragging(true);
+      setClicking(false);
+    }
+    updateFromPointer(event.clientX);
+  }
+
+  function pointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    const wasDragging = draggingRef.current;
+    draggingRef.current = false;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    suppressClickRef.current = true;
+    if (!wasDragging) {
+      const next = valueFromPointer(event.clientX);
+      if (next) activateOption(next);
+    }
+    setTimeout(() => { suppressClickRef.current = false; }, 0);
+  }
+
+  function activateOption(optionValue: T) {
+    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+    setClicking(true);
+    setClickPulse(optionValue);
+    onChange(optionValue);
+    clickTimerRef.current = setTimeout(() => {
+      setClicking(false);
+      setClickPulse(null);
+    }, 240);
+  }
+
+  return <div ref={rootRef} className={`drag-segmented ${dragging ? 'is-dragging' : ''} ${clicking ? 'is-click-switching' : ''} ${className}`} role="tablist" aria-label={ariaLabel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { draggingRef.current = false; setDragging(false); }}>
+    <span className="drag-segmented-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
+    {options.map(option => <button key={option.value} type="button" role="tab" aria-selected={value === option.value} aria-label={option.ariaLabel} data-segment={option.value} className={`${value === option.value ? 'active' : ''} ${clickPulse === option.value ? 'click-pulse' : ''}`} onClick={event => { if (suppressClickRef.current) return; if (event.detail === 0) activateOption(option.value); }}>{option.label}</button>)}
+  </div>;
+}
