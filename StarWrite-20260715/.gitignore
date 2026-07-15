@@ -1,0 +1,26 @@
+# Secrets and local configuration
+backend/local.env.bat
+frontend/.env.local
+.env
+.env.*
+!.env.example
+!frontend/.env.production
+!frontend/.env.local.example
+
+# Dependencies and builds
+node_modules/
+.next/
+**/target/
+*.tsbuildinfo
+
+# Runtime data
+uploads/
+logs/
+*.log
+
+# Editors and operating systems
+.idea/
+.run/
+.vscode/
+.DS_Store
+Thumbs.db
