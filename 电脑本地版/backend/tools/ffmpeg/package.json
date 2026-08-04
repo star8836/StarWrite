@@ -1,0 +1,1 @@
+{ "name": "starwrite-ffmpeg-tools", "private": true, "version": "1.0.0", "optionalDependencies": { "@ffmpeg-installer/win32-x64": "4.1.0", "@ffmpeg-installer/linux-x64": "4.1.0", "@ffprobe-installer/win32-x64": "5.1.0", "@ffprobe-installer/linux-x64": "5.1.0" } }

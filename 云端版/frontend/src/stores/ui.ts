@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
 interface UIState {
-  layout: 'grid' | 'list';
-  setLayout: (layout: 'grid' | 'list') => void;
+  layout: 'grid' | 'list' | 'double';
+  setLayout: (layout: 'grid' | 'list' | 'double') => void;
   activeTab: 'create' | 'recommend' | 'random';
   setActiveTab: (tab: 'create' | 'recommend' | 'random') => void;
   showPublicOnly: boolean;

@@ -1,0 +1,29 @@
+[Unit]
+Description=StarWrite Next.js Web
+After=network-online.target starwrite-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=starwrite
+Group=starwrite
+WorkingDirectory=/www/starwrite/frontend
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+ExecStart=/usr/bin/node /www/starwrite/frontend/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+MemoryMax=450M
+TasksMax=128
+LimitNOFILE=65535
+StandardOutput=append:/www/starwrite/shared/logs/web.log
+StandardError=append:/www/starwrite/shared/logs/web-error.log
+
+[Install]
+WantedBy=multi-user.target

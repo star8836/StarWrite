@@ -9,6 +9,12 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * 点对点消息实体。
+ *
+ * <p>messageType/relatedId 还可承载群邀请等结构化消息；mutualAtSend 记录发送瞬间
+ * 是否互关，便于解释后续关系变化前的历史消息。</p>
+ */
 @Data
 @TableName("user_message")
 public class MessageEntity {
@@ -17,6 +23,8 @@ public class MessageEntity {
     private Long senderId;
     private Long receiverId;
     private String content;
+    private String messageType;
+    private Long relatedId;
     private Boolean mutualAtSend;
     private Boolean isRead;
     @TableField(fill = FieldFill.INSERT)

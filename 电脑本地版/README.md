@@ -1,13 +1,33 @@
-# StarWrite 本地版本
+# StarWrite 电脑本地版
 
-本目录用于本地开发和运行，包含 Next.js 前端、Spring Boot 后端及脱敏数据库初始化脚本。
+适合 Windows 或开发机运行。
 
 ## 快速开始
 
-1. 安装 Java 17、Maven 3.9、Node.js 18、MySQL 8 和 Redis。
-2. 创建 `blog_platform` 数据库并导入 `database/blog_platform.sql`。
-3. 按 `backend/.env.example` 设置系统环境变量，不要直接提交真实值。
-4. 将 `frontend/.env.example` 复制为 `frontend/.env.local`。
-5. 按 `文档/本地运行说明.md` 启动前后端。
+```bash
+# 1. 初始化数据库
+mysql -u root -p < database/blog_platform.sql
 
-数据库脚本没有默认管理员和真实数据。首次运行后请自行注册账号。
+# 2. 配置后端
+cd backend
+copy local.env.example.bat local.env.bat
+# 编辑 local.env.bat 填写您的数据库密码、JWT 密钥等
+
+# 3. 安装 ffmpeg 工具（可选，视频转码需要）
+cd backend/tools/ffmpeg
+npm install
+
+# 4. 启动后端（需 JDK 17、Maven 3.9+）
+cd backend
+mvn clean package -DskipTests
+java -jar blog-api/target/blog-api-1.0.0.jar
+
+# 5. 启动前端（需 Node.js 20+）
+cd frontend
+npm install
+npm run dev
+```
+
+打开 `http://localhost:3000`。
+
+详细说明见 `文档/本地运行说明.md`。

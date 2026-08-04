@@ -15,6 +15,9 @@ public class NotificationEntity {
     private String type;    // comment, like, access_req, access_resp, system
     private String content;
     private Long relatedId;
+    private Long articleId;
+    private Long commentId;
+    private Long actorUserId;
     private Boolean isRead;
 
     @TableField(fill = FieldFill.INSERT)

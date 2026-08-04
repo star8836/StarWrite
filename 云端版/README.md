@@ -1,21 +1,15 @@
-# StarWrite 云端版本
+# StarWrite 云端服务器版
 
-本目录适用于 Linux/宝塔面板部署，包含前端、后端、脱敏数据库脚本和 Nginx 示例。
+适合 Linux、宝塔面板、Nginx、PM2 部署。
 
-## 环境要求
+## 目录
 
-- Java 17 与 Maven 3.9+
-- Node.js 18 与 npm
-- MySQL 8
-- Redis
-- Nginx
-- PM2
+- `backend/`：Spring Boot 后端源码。
+- `frontend/`：Next.js 前端源码。
+- `database/`：数据库初始化脚本。
+- `deploy/`：systemd、Nginx、PM2、环境变量示例。
+- `文档/`：部署说明。
 
-## 部署原则
+包含 Linux ffmpeg/ffprobe 的完整发布包以 GitHub Release 附件形式提供，可直接解压部署。
 
-- 真实数据库密码、JWT 密钥和 API Key 只通过服务器环境变量提供。
-- `frontend/.env.example` 应复制为 `.env.local` 后再构建。
-- 上传目录应使用持久化目录，升级时不得覆盖。
-- 部署前必须备份数据库和上传目录。
-
-完整步骤见 `文档/宝塔部署说明.md`。
+详细步骤见 `文档/宝塔部署说明.md`。

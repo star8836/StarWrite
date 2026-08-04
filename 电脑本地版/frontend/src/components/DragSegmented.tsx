@@ -14,18 +14,50 @@ interface DragSegmentedProps<T extends string> {
   onChange: (value: T) => void;
   className?: string;
   ariaLabel?: string;
+  scrollable?: boolean;
 }
 
-export default function DragSegmented<T extends string>({ options, value, onChange, className = '', ariaLabel }: DragSegmentedProps<T>) {
+export default function DragSegmented<T extends string>({ options, value, onChange, className = '', ariaLabel, scrollable = false }: DragSegmentedProps<T>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
+  const gestureModeRef = useRef<'select' | 'scroll'>('select');
   const suppressClickRef = useRef(false);
   const startXRef = useRef(0);
-  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startScrollLeftRef = useRef(0);
+  const previewValueRef = useRef(value);
+  const segmentMetricsRef = useRef<Array<{ value: T; center: number; width: number }>>([]);
+  const rootLeftRef = useRef(0);
+  const indicatorFrameRef = useRef<number | null>(null);
+  const pendingIndicatorRef = useRef({ left: 3, width: 0 });
   const [dragging, setDragging] = useState(false);
-  const [clicking, setClicking] = useState(false);
-  const [clickPulse, setClickPulse] = useState<T | null>(null);
   const [indicator, setIndicator] = useState({ left: 3, width: 0 });
+
+  useEffect(() => { previewValueRef.current = value; }, [value]);
+
+  useEffect(() => () => {
+    if (indicatorFrameRef.current) window.cancelAnimationFrame(indicatorFrameRef.current);
+  }, []);
+
+  function measureSegments() {
+    const root = rootRef.current;
+    if (!root) return;
+    const rootRect = root.getBoundingClientRect();
+    rootLeftRef.current = rootRect.left;
+    segmentMetricsRef.current = Array.from(root.querySelectorAll<HTMLElement>('[data-segment]')).map(button => {
+      const rect = button.getBoundingClientRect();
+      const left = rect.left - rootRect.left + root.scrollLeft;
+      return { value: button.dataset.segment as T, center: left + rect.width / 2, width: rect.width };
+    });
+  }
+
+  function scheduleIndicator(left: number, width: number) {
+    pendingIndicatorRef.current = { left, width };
+    if (indicatorFrameRef.current != null) return;
+    indicatorFrameRef.current = window.requestAnimationFrame(() => {
+      setIndicator(pendingIndicatorRef.current);
+      indicatorFrameRef.current = null;
+    });
+  }
 
   const snapToValue = useCallback(() => {
     if (dragging || !rootRef.current) return;
@@ -46,37 +78,46 @@ export default function DragSegmented<T extends string>({ options, value, onChan
   function updateFromPointer(clientX: number) {
     const root = rootRef.current;
     if (!root) return;
-    const rootRect = root.getBoundingClientRect();
-    const buttons = Array.from(root.querySelectorAll<HTMLElement>('[data-segment]'));
-    if (!buttons.length) return;
-    const nearest = buttons.reduce((best, button) => {
-      const rect = button.getBoundingClientRect();
-      const distance = Math.abs(clientX - (rect.left + rect.width / 2));
-      return distance < best.distance ? { button, rect, distance } : best;
-    }, { button: buttons[0], rect: buttons[0].getBoundingClientRect(), distance: Number.POSITIVE_INFINITY });
-    const width = nearest.rect.width;
-    const left = Math.max(3, Math.min(root.scrollWidth - width - 3, clientX - rootRect.left + root.scrollLeft - width / 2));
-    setIndicator({ left, width });
-    const next = nearest.button.dataset.segment as T;
-    if (next !== value) onChange(next);
+    if (!segmentMetricsRef.current.length) measureSegments();
+    const metrics = segmentMetricsRef.current;
+    if (!metrics.length) return;
+    const contentX = clientX - rootLeftRef.current + root.scrollLeft;
+    const nearest = metrics.reduce((best, item) => Math.abs(contentX - item.center) < best.distance
+      ? { item, distance: Math.abs(contentX - item.center) }
+      : best, { item: metrics[0], distance: Number.POSITIVE_INFINITY });
+    const width = nearest.item.width;
+    const left = Math.max(3, Math.min(root.scrollWidth - width - 3, contentX - width / 2));
+    scheduleIndicator(left, width);
+    const next = nearest.item.value;
+    if (next !== previewValueRef.current) {
+      previewValueRef.current = next;
+      onChange(next);
+    }
   }
 
   function valueFromPointer(clientX: number): T | null {
     const root = rootRef.current;
     if (!root) return null;
-    const buttons = Array.from(root.querySelectorAll<HTMLElement>('[data-segment]'));
-    if (!buttons.length) return null;
-    return buttons.reduce((best, button) => {
-      const rect = button.getBoundingClientRect();
-      const distance = Math.abs(clientX - (rect.left + rect.width / 2));
-      return distance < best.distance ? { value: button.dataset.segment as T, distance } : best;
-    }, { value: buttons[0].dataset.segment as T, distance: Number.POSITIVE_INFINITY }).value;
+    measureSegments();
+    const metrics = segmentMetricsRef.current;
+    if (!metrics.length) return null;
+    const contentX = clientX - rootLeftRef.current + root.scrollLeft;
+    return metrics.reduce((best, item) => Math.abs(contentX - item.center) < best.distance
+      ? { value: item.value, distance: Math.abs(contentX - item.center) }
+      : best, { value: metrics[0].value, distance: Number.POSITIVE_INFINITY }).value;
   }
 
   function pointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
     draggingRef.current = false;
     startXRef.current = event.clientX;
+    startScrollLeftRef.current = event.currentTarget.scrollLeft;
+    previewValueRef.current = value;
+    measureSegments();
+    const pressedButton = (event.target as HTMLElement).closest<HTMLElement>('[data-segment]');
+    const hasOverflow = event.currentTarget.scrollWidth > event.currentTarget.clientWidth + 1;
+    // 溢出时：从当前白色选中项起拖为“滑动选择”，从其他位置拖为“滚动目录”。
+    gestureModeRef.current = scrollable && hasOverflow && pressedButton?.dataset.segment !== value ? 'scroll' : 'select';
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -86,7 +127,10 @@ export default function DragSegmented<T extends string>({ options, value, onChan
     if (!draggingRef.current) {
       draggingRef.current = true;
       setDragging(true);
-      setClicking(false);
+    }
+    if (gestureModeRef.current === 'scroll') {
+      event.currentTarget.scrollLeft = startScrollLeftRef.current - (event.clientX - startXRef.current);
+      return;
     }
     updateFromPointer(event.clientX);
   }
@@ -105,18 +149,17 @@ export default function DragSegmented<T extends string>({ options, value, onChan
   }
 
   function activateOption(optionValue: T) {
-    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
-    setClicking(true);
-    setClickPulse(optionValue);
     onChange(optionValue);
-    clickTimerRef.current = setTimeout(() => {
-      setClicking(false);
-      setClickPulse(null);
-    }, 240);
+    if (scrollable) {
+      requestAnimationFrame(() => {
+        const button = rootRef.current?.querySelector(`[data-segment="${optionValue}"]`) as HTMLElement | null;
+        button?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      });
+    }
   }
 
-  return <div ref={rootRef} className={`drag-segmented ${dragging ? 'is-dragging' : ''} ${clicking ? 'is-click-switching' : ''} ${className}`} role="tablist" aria-label={ariaLabel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { draggingRef.current = false; setDragging(false); }}>
-    <span className="drag-segmented-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
-    {options.map(option => <button key={option.value} type="button" role="tab" aria-selected={value === option.value} aria-label={option.ariaLabel} data-segment={option.value} className={`${value === option.value ? 'active' : ''} ${clickPulse === option.value ? 'click-pulse' : ''}`} onClick={event => { if (suppressClickRef.current) return; if (event.detail === 0) activateOption(option.value); }}>{option.label}</button>)}
+  return <div ref={rootRef} className={`drag-segmented ${scrollable ? 'is-scrollable' : ''} ${dragging ? 'is-dragging' : ''} ${className}`} role="tablist" aria-label={ariaLabel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { draggingRef.current = false; setDragging(false); }}>
+    <span className="drag-segmented-indicator" style={{ transform: `translate3d(${indicator.left}px,0,0)`, width: indicator.width }} />
+    {options.map(option => <button key={option.value} type="button" role="tab" aria-selected={value === option.value} aria-label={option.ariaLabel} data-segment={option.value} className={value === option.value ? 'active' : ''} onClick={event => { if (suppressClickRef.current) return; if (event.detail === 0) activateOption(option.value); }}>{option.label}</button>)}
   </div>;
 }

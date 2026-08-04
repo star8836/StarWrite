@@ -1,38 +1,80 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { ChangeEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { Camera, Mail, ShieldCheck, X } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth';
 import { api } from '@/lib/api';
+import ImageCropper from '@/components/ImageCropper';
 
 export default function RegisterPage() {
   const [account, setAccount] = useState('');
   const [nickname, setNickname] = useState('');
+  const [email, setEmail] = useState('');
+  const [emailCode, setEmailCode] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [developmentCode, setDevelopmentCode] = useState('');
+  const [cooldown, setCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [gesturePattern, setGesturePattern] = useState<number[]>([]);
-  const [showGesture, setShowGesture] = useState(false);
-  const register = useAuthStore((s) => s.register);
+  const [codeLoading, setCodeLoading] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState('');
+  const { register, init } = useAuthStore();
   const router = useRouter();
-  const [gestureDots] = useState(() => [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
-  const handleGestureDot = (dot: number) => {
-    if (gesturePattern.includes(dot)) return;
-    setGesturePattern((prev) => [...prev, dot]);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  useEffect(() => () => {
+    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+  }, [avatarPreview]);
+
+  const chooseAvatar = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setError('请选择图片文件'); return; }
+    if (file.size > 10 * 1024 * 1024) { setError('头像图片不能超过 10MB'); return; }
+    setError(''); setCropFile(file); event.target.value = '';
   };
 
-  const clearGesture = () => setGesturePattern([]);
+  const acceptAvatarCrop = (file: File) => {
+    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    setAvatarFile(file); setAvatarPreview(URL.createObjectURL(file)); setCropFile(null);
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const requestCode = async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('请输入有效的邮箱地址'); return; }
+    setCodeLoading(true); setError(''); setNotice('');
+    try {
+      const result = await api.requestRegistrationEmailCode(email.trim());
+      setNotice(`验证码已发送至 ${result.maskedEmail}，10 分钟内有效`);
+      setDevelopmentCode(result.developmentCode || '');
+      setCooldown(Number(result.resendAfter || 60));
+    } catch (err: any) {
+      setError(err.message || '验证码发送失败');
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError('');
+    if (!/^\d{6}$/.test(emailCode)) { setError('请输入 6 位邮箱验证码'); return; }
     setLoading(true);
     try {
-      await register(account, password, nickname || undefined);
-      if (gesturePattern.length >= 3) {
-        try { await api.setGesturePattern(gesturePattern.join('-')); } catch {}
+      await register(account, password, nickname || undefined, email.trim(), emailCode);
+      if (avatarFile) {
+        const avatar = await api.uploadFile(avatarFile);
+        await api.updateProfile({ avatar });
+        await init();
       }
       router.push('/');
     } catch (err: any) {
@@ -43,70 +85,61 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="max-w-sm mx-auto mt-16 animate-fade-in">
-      <h1 className="text-2xl font-semibold text-center mb-8">注册</h1>
+    <div className="auth-shell register-shell max-w-sm mx-auto mt-10 animate-fade-in">
+      <div className="auth-heading">
+        <span><ShieldCheck size={22} /></span>
+        <div><h1>创建账号</h1><p>邮箱验证后即可开始使用</p></div>
+      </div>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm text-claude-muted mb-1">账号 <span className="text-red-500">*</span></label>
-          <input type="text" value={account} onChange={(e) => setAccount(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-claude-border bg-claude-card focus:outline-none focus:border-claude-accent transition-colors" required placeholder="登录用，不可重复" />
+        <div className="register-avatar-field">
+          <label className="register-avatar-picker" title="选择头像">
+            {avatarPreview ? <img src={avatarPreview} alt="头像预览" /> : <Camera size={25} />}
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" onChange={chooseAvatar} />
+          </label>
+          <div><strong>头像照片</strong><p>选填，可在注册后继续修改</p></div>
+          {avatarFile && <button type="button" className="register-avatar-clear" aria-label="移除头像"
+            onClick={() => { setAvatarFile(null); setAvatarPreview(''); }}><X size={15} /></button>}
         </div>
-        <div>
-          <label className="block text-sm text-claude-muted mb-1">用户名</label>
-          <input type="text" value={nickname} onChange={(e) => setNickname(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-claude-border bg-claude-card focus:outline-none focus:border-claude-accent transition-colors" placeholder="展示用名称，不填则默认用账号名" />
-        </div>
-        <div>
-          <label className="block text-sm text-claude-muted mb-1">密码 <span className="text-red-500">*</span></label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-claude-border bg-claude-card focus:outline-none focus:border-claude-accent transition-colors" required minLength={6} />
-        </div>
-
-        {/* 九宫格手势 */}
-        <div>
-          <div className="flex items-center justify-between">
-            <label className="block text-sm text-claude-muted mb-1">九宫格手势密保 <span className="text-red-500">（选填）</span></label>
-            <button type="button" onClick={() => setShowGesture(!showGesture)} className="text-xs text-claude-accent hover:underline">{showGesture ? '收起' : '设置'}</button>
+        <label className="auth-field">
+          <span>账号 <b>*</b></span>
+          <input value={account} onChange={event => setAccount(event.target.value.replace(/[^A-Za-z0-9]/g, ''))}
+            required minLength={3} maxLength={32} pattern="[A-Za-z0-9]+" autoComplete="username"
+            placeholder="3-32 位英文字母和数字" />
+        </label>
+        <label className="auth-field">
+          <span>用户名</span>
+          <input value={nickname} onChange={event => setNickname(event.target.value)} maxLength={50}
+            placeholder="展示名称，不填则使用账号" />
+        </label>
+        <label className="auth-field">
+          <span>邮箱 <b>*</b></span>
+          <div className="email-code-row">
+            <input type="email" value={email} onChange={event => { setEmail(event.target.value); setEmailCode(''); setNotice(''); }}
+              required autoComplete="email" placeholder="用于登录验证与找回密码" />
+            <button type="button" onClick={requestCode} disabled={codeLoading || cooldown > 0}>
+              {codeLoading ? '发送中' : cooldown > 0 ? `${cooldown}s` : '获取验证码'}
+            </button>
           </div>
-          <p className="text-xs text-red-500 mb-2">⚠ 忘记密码后唯一重置密码方式</p>
-          {showGesture && (
-            <div className="bg-claude-card border border-claude-border rounded-lg p-4">
-              <div className="grid grid-cols-3 gap-4 w-48 mx-auto">
-                {gestureDots.map((dot) => (
-                  <button type="button" key={dot} onClick={() => handleGestureDot(dot)}
-                    className={`w-12 h-12 rounded-full border-2 transition-all flex items-center justify-center text-sm relative ${
-                      gesturePattern.includes(dot)
-                        ? 'border-claude-text bg-claude-text text-white'
-                        : 'border-claude-border hover:border-claude-accent'
-                    }`}
-                  >
-                    {gesturePattern.includes(dot) ? gesturePattern.indexOf(dot) + 1 : ''}
-                  </button>
-                ))}
-              </div>
-              {gesturePattern.length >= 2 && (
-                <div className="mt-2 text-center text-xs text-claude-muted">
-                  已连接 {gesturePattern.length} 个点：{gesturePattern.join(' → ')}
-                </div>
-              )}
-              <div className="flex items-center justify-between mt-3">
-                <span className="text-xs text-claude-muted">{gesturePattern.length} 个点位（至少3个）</span>
-                <button type="button" onClick={clearGesture} className="text-xs text-claude-muted hover:text-claude-text">清除</button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {error && <p className="text-red-500 text-sm">{error}</p>}
-        <button type="submit" disabled={loading}
-          className="w-full py-2 rounded-lg bg-claude-text text-white hover:opacity-90 transition-opacity disabled:opacity-50">
-          {loading ? '注册中...' : '注册'}
-        </button>
-        <p className="text-sm text-center text-claude-muted">
-          已有账号？
-          <Link href="/login" className="text-claude-text hover:underline ml-1">登录</Link>
-        </p>
+        </label>
+        {notice && <p className="auth-notice"><Mail size={15} />{notice}</p>}
+        {developmentCode && <p className="development-code">本地开发验证码：<b>{developmentCode}</b></p>}
+        <label className="auth-field">
+          <span>邮箱验证码 <b>*</b></span>
+          <input value={emailCode} onChange={event => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            inputMode="numeric" autoComplete="one-time-code" placeholder="6 位数字" required />
+        </label>
+        <label className="auth-field">
+          <span>密码 <b>*</b></span>
+          <input type="password" value={password} onChange={event => setPassword(event.target.value)}
+            required minLength={8} maxLength={72} autoComplete="new-password" placeholder="8-72 位" />
+        </label>
+        <p className="auth-security-note"><ShieldCheck size={16} />验证码存入 Redis，10 分钟过期且验证成功后立即失效。</p>
+        {error && <p className="auth-error">{error}</p>}
+        <button type="submit" disabled={loading} className="auth-primary">{loading ? '创建中…' : '创建账号'}</button>
+        <p className="auth-switch">已有账号？<Link href="/login">去登录</Link></p>
       </form>
+      {cropFile && <ImageCropper file={cropFile} title="裁切头像" initialAspect={1} aspects={[1]}
+        onCancel={() => setCropFile(null)} onConfirm={acceptAvatarCrop} />}
     </div>
   );
 }

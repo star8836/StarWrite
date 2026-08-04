@@ -6,6 +6,12 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
+/**
+ * MyBatis-Plus 时间字段自动填充器。
+ *
+ * <p>新增实体统一写 createdAt/updatedAt，更新实体只刷新 updatedAt，
+ * 避免各 Service 使用不同的时间生成规则。</p>
+ */
 @Component
 public class MyMetaObjectHandler implements MetaObjectHandler {
 

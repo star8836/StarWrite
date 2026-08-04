@@ -3,6 +3,12 @@ package com.blog.common.exception;
 import lombok.Getter;
 
 @Getter
+/**
+ * 可预期业务错误。
+ *
+ * <p>异常携带与 HTTP 语义一致的业务码，通过静态工厂统一创建常见错误，
+ * 最终由全局异常处理器转换为 {@code R}，避免 Controller 重复拼装响应。</p>
+ */
 public class BlogException extends RuntimeException {
     private final int code;
 

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="StarWrite star">
+  <defs>
+    <linearGradient id="star-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2a451"/>
+      <stop offset="0.52" stop-color="#df7d2f"/>
+      <stop offset="1" stop-color="#c85d21"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#fffaf5"/>
+  <path d="M116 462 L346 386 L438 126 Q445 108 453 130 L577 391 Q585 408 606 405 L815 397"
+        fill="none" stroke="url(#star-gold)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M116 462 Q94 470 119 497 L263 607 L252 691"
+        fill="none" stroke="url(#star-gold)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M126 918 C286 860 444 779 592 670 C689 599 769 524 828 453 C757 547 682 622 586 695 C447 801 289 878 126 918 Z"
+        fill="url(#star-gold)"/>
+  <path d="M552 812 Q634 844 714 904 Q699 773 671 649"
+        fill="none" stroke="url(#star-gold)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M846 70 C854 143 876 166 946 174 C877 183 854 207 846 279 C838 207 815 183 746 174 C815 166 838 143 846 70 Z"
+        fill="url(#star-gold)"/>
+</svg>

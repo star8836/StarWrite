@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <localRepository>${user.dir}/.mvn/workspace-repository</localRepository>
+  <mirrors>
+    <mirror>
+      <id>aliyun-https</id>
+      <name>Aliyun HTTPS</name>
+      <url>https://maven.aliyun.com/repository/public</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

@@ -1,6 +1,7 @@
 package com.blog.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.blog.dal.entity.FollowEntity;
 import com.blog.dal.entity.NotificationEntity;
 import com.blog.dal.entity.UserEntity;
@@ -15,6 +16,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 
 @Service
@@ -53,8 +56,10 @@ public class FollowService {
         String username = follower.getNickname() != null ? follower.getNickname() : follower.getUsername();
         NotificationEntity notification = new NotificationEntity();
         notification.setUserId(followeeId);
-        notification.setType("system");
+        notification.setType("follow");
         notification.setContent("用户" + username + "关注了你");
+        notification.setRelatedId(followerId);
+        notification.setActorUserId(followerId);
         notification.setIsRead(false);
         notificationMapper.insert(notification);
     }
@@ -83,15 +88,39 @@ public class FollowService {
         return isFollowing(firstUserId, secondUserId) && isFollowing(secondUserId, firstUserId);
     }
 
+    public Map<Long, boolean[]> getRelations(Long currentUserId, List<Long> targetUserIds) {
+        Map<Long, boolean[]> result = new HashMap<>();
+        if (targetUserIds == null) return result;
+        targetUserIds.forEach(id -> result.put(id, new boolean[]{false, false}));
+        if (currentUserId == null || targetUserIds.isEmpty()) return result;
+        Set<Long> targets = new HashSet<>(targetUserIds);
+        List<FollowEntity> relations = followMapper.selectList(new LambdaQueryWrapper<FollowEntity>()
+                .and(w -> w.eq(FollowEntity::getFollowerId, currentUserId)
+                                .in(FollowEntity::getFolloweeId, targets)
+                        .or(n -> n.in(FollowEntity::getFollowerId, targets)
+                                .eq(FollowEntity::getFolloweeId, currentUserId))));
+        for (FollowEntity relation : relations) {
+            if (currentUserId.equals(relation.getFollowerId())) {
+                boolean[] flags = result.get(relation.getFolloweeId());
+                if (flags != null) flags[0] = true;
+            } else if (currentUserId.equals(relation.getFolloweeId())) {
+                boolean[] flags = result.get(relation.getFollowerId());
+                if (flags != null) flags[1] = true;
+            }
+        }
+        return result;
+    }
+
     /**
      * 获取粉丝列表（关注我的人）
      */
-    public List<Map<String, Object>> getFollowers(Long userId) {
-        List<FollowEntity> follows = followMapper.selectList(
+    public Map<String, Object> getFollowers(Long userId, int page, int size) {
+        Page<FollowEntity> followPage = followMapper.selectPage(new Page<>(page, size),
                 new LambdaQueryWrapper<FollowEntity>()
                         .eq(FollowEntity::getFolloweeId, userId)
                         .orderByDesc(FollowEntity::getCreatedAt));
-        if (follows.isEmpty()) return List.of();
+        List<FollowEntity> follows = followPage.getRecords();
+        if (follows.isEmpty()) return pageResult(List.of(), followPage);
 
         List<Long> userIds = follows.stream()
                 .map(FollowEntity::getFollowerId)
@@ -113,18 +142,19 @@ public class FollowService {
             m.put("followedAt", f.getCreatedAt());
             result.add(m);
         }
-        return result;
+        return pageResult(result, followPage);
     }
 
     /**
      * 获取关注列表（我关注的人）
      */
-    public List<Map<String, Object>> getFollowing(Long userId) {
-        List<FollowEntity> follows = followMapper.selectList(
+    public Map<String, Object> getFollowing(Long userId, int page, int size) {
+        Page<FollowEntity> followPage = followMapper.selectPage(new Page<>(page, size),
                 new LambdaQueryWrapper<FollowEntity>()
                         .eq(FollowEntity::getFollowerId, userId)
                         .orderByDesc(FollowEntity::getCreatedAt));
-        if (follows.isEmpty()) return List.of();
+        List<FollowEntity> follows = followPage.getRecords();
+        if (follows.isEmpty()) return pageResult(List.of(), followPage);
 
         List<Long> userIds = follows.stream()
                 .map(FollowEntity::getFolloweeId)
@@ -146,6 +176,14 @@ public class FollowService {
             m.put("followedAt", f.getCreatedAt());
             result.add(m);
         }
+        return pageResult(result, followPage);
+    }
+
+    private Map<String, Object> pageResult(List<Map<String, Object>> records, Page<?> page) {
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", records);
+        result.put("total", page.getTotal());
+        result.put("pages", page.getPages());
         return result;
     }
 
@@ -168,11 +206,17 @@ public class FollowService {
     /**
      * 获取所有关注关系（管理员用）
      */
-    public List<Map<String, Object>> getAllFollows() {
-        List<FollowEntity> follows = followMapper.selectList(
-                new LambdaQueryWrapper<FollowEntity>()
-                        .orderByDesc(FollowEntity::getCreatedAt));
-        if (follows.isEmpty()) return List.of();
+    public Map<String, Object> getAllFollows(int page, int size, Long userId, String direction) {
+        LambdaQueryWrapper<FollowEntity> query = new LambdaQueryWrapper<FollowEntity>();
+        if (userId != null) {
+            if ("followers".equals(direction)) query.eq(FollowEntity::getFolloweeId, userId);
+            else if ("following".equals(direction)) query.eq(FollowEntity::getFollowerId, userId);
+            else query.and(w -> w.eq(FollowEntity::getFollowerId, userId).or().eq(FollowEntity::getFolloweeId, userId));
+        }
+        query.orderByDesc(FollowEntity::getCreatedAt);
+        Page<FollowEntity> followPage = followMapper.selectPage(new Page<>(page, size), query);
+        List<FollowEntity> follows = followPage.getRecords();
+        if (follows.isEmpty()) return pageResult(List.of(), followPage);
 
         List<Long> userIds = new ArrayList<>();
         for (FollowEntity f : follows) {
@@ -182,9 +226,6 @@ public class FollowService {
         List<UserEntity> users = userMapper.selectBatchIds(userIds.stream().distinct().collect(Collectors.toList()));
         Map<Long, UserEntity> userMap = users.stream()
                 .collect(Collectors.toMap(UserEntity::getId, u -> u));
-
-        long totalFollowers = followMapper.selectCount(null);
-        long followingCount = totalFollowers; // same total
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (FollowEntity f : follows) {
@@ -199,7 +240,7 @@ public class FollowService {
             m.put("createdAt", f.getCreatedAt());
             result.add(m);
         }
-        return result;
+        return pageResult(result, followPage);
     }
 
     /**

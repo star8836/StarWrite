@@ -1,0 +1,19 @@
+spring:
+  data:
+    redis:
+      ssl:
+        enabled: ${REDIS_SSL:false}
+
+app:
+  cookie-secure: true
+  rate-limit:
+    require-redis: true
+  email:
+    delivery-mode: smtp
+    require-redis: true
+
+# Tencent Cloud deployment checklist:
+# SPRING_PROFILES_ACTIVE=production
+# REDIS_HOST / REDIS_PORT / REDIS_PASSWORD
+# MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM
+# EMAIL_CODE_SECRET, JWT_SECRET, ABUSE_HASH_SECRET

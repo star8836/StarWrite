@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="StarWrite">
+  <rect width="512" height="512" fill="#f5f5f0"/>
+  <path d="M256 111 291 199 386 204 312 264 337 356 256 305 175 356 200 264 126 204 221 199Z" fill="#25221f" stroke="#d4b483" stroke-width="10" stroke-linejoin="round"/>
+  <text x="256" y="280" fill="#fffefb" font-family="Georgia, 'Times New Roman', serif" font-size="86" font-weight="700" text-anchor="middle" letter-spacing="-13">SW</text>
+</svg>

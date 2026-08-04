@@ -1,0 +1,39 @@
+StarWrite production layout
+
+1. Keep database data and uploads outside the release directory:
+   /www/starwrite/shared/uploads
+   /www/starwrite/shared/starwrite.env
+   /www/starwrite/shared/logs
+
+2. A release only replaces:
+   /www/starwrite/backend/blog-api.jar
+   /www/starwrite/frontend/*
+
+3. The API and frontend listen only behind Nginx. Do not expose ports 3000,
+   8080, 3306 or 6379 to the public Internet.
+
+4. Install ffmpeg/ffprobe before enabling production video uploads.
+
+5. Back up and restore-test MySQL plus the shared uploads directory before
+   deleting any legacy release.
+
+6. PWA installation requires a secure context. Enable a valid HTTPS certificate
+   for 您的域名 and redirect all HTTP traffic to HTTPS; the release already
+   contains the manifest, icons, offline page and service worker.
+
+7. The package step runs deploy/security-preflight.sh. Deployment must stop if
+   nginx -t fails or if the release contains local environment files, logs,
+   database exports, uploaded media, or private certificate keys.
+
+8. Keep /www/starwrite/shared/starwrite.env owned by root:starwrite with mode
+   0600. Rotate any database, JWT, or third-party API credential that has ever
+   been copied outside the intended local environment.
+
+9. The existing BaoTa installation uses a legacy-compatible layout instead of
+   /www/starwrite/shared. When deploying to that server, merge the non-secret
+   values from deploy/starwrite.baota.env.example into backend.env. In
+   particular, SERVER_PORT must remain 8180 and UPLOAD_DIR must remain
+   /www/wwwroot/starwrite-data/uploads so Nginx and preserved media keep working.
+   Use deploy/starwrite.baota.proxy.conf for the BaoTa IP and domain proxy
+   locations; uploaded media is served directly from the preserved shared
+   directory instead of being forwarded to Spring Boot.

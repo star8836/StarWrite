@@ -9,6 +9,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 用户关注关系接口。
+ *
+ * <p>关注/取关、粉丝列表、关注列表与双向关系查询都委托给 Service，
+ * 使关系记录、统计与通知在同一业务边界内维护。</p>
+ */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -38,16 +44,22 @@ public class FollowController {
      * 获取粉丝列表
      */
     @GetMapping("/users/{id}/followers")
-    public R<List<Map<String, Object>>> getFollowers(@PathVariable Long id) {
-        return R.ok(followService.getFollowers(id));
+    public R<Map<String, Object>> getFollowers(@PathVariable Long id,
+                                               @RequestParam(defaultValue = "1") int page,
+                                               @RequestParam(defaultValue = "20") int size) {
+        if (page < 1 || size < 1 || size > 100) return R.fail("分页参数无效");
+        return R.ok(followService.getFollowers(id, page, size));
     }
 
     /**
      * 获取关注列表
      */
     @GetMapping("/users/{id}/following")
-    public R<List<Map<String, Object>>> getFollowing(@PathVariable Long id) {
-        return R.ok(followService.getFollowing(id));
+    public R<Map<String, Object>> getFollowing(@PathVariable Long id,
+                                               @RequestParam(defaultValue = "1") int page,
+                                               @RequestParam(defaultValue = "20") int size) {
+        if (page < 1 || size < 1 || size > 100) return R.fail("分页参数无效");
+        return R.ok(followService.getFollowing(id, page, size));
     }
 
     /**

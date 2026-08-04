@@ -5,20 +5,43 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/blog_platform?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:请填写您的数据库密码}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   sql:
     init:
-      mode: always
+      mode: never
       continue-on-error: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    validate-on-migrate: true
 
   data:
     redis:
-      host: localhost
-      port: 6379
-      database: 0
-      timeout: 3000ms
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: ${REDIS_TIMEOUT:3000ms}
+
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          ssl:
+            enable: ${MAIL_SMTP_SSL:true}
+          connectiontimeout: ${MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${MAIL_READ_TIMEOUT_MS:10000}
+          writetimeout: ${MAIL_WRITE_TIMEOUT_MS:10000}
 
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
@@ -26,39 +49,107 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      # 业务层仍执行普通用户限制；Servlet 硬上限用于阻止异常 multipart 资源耗尽。
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:128MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:128MB}
+      file-size-threshold: 0
 
 # MyBatis-Plus
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
   global-config:
     db-config:
       id-type: auto
 
 # JWT
 jwt:
-  secret: ${JWT_SECRET:请填写您的至少32位JWT密钥}
-  expiration: 86400000
+  secret: ${JWT_SECRET:}
+  expiration: ${JWT_EXPIRATION:86400000}
 
 # DeepSeek API
 ai:
   deepseek:
-    api-key: ${DEEPSEEK_API_KEY:请填写您的DeepSeek_API_Key}
-    url: https://api.deepseek.com/v1/chat/completions
-    model: deepseek-chat
+    api-key: ${DEEPSEEK_API_KEY:}
+    url: ${DEEPSEEK_API_URL:https://api.deepseek.com/v1/chat/completions}
+    model: ${DEEPSEEK_MODEL:deepseek-chat}
+    connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${AI_READ_TIMEOUT_MS:45000}
+  moderation:
+    enabled: ${AI_MODERATION_ENABLED:true}
+    # 审核服务故障不应中断正常评论和私信；生产环境如需严格阻断可显式设为 true。
+    fail-closed: ${AI_MODERATION_FAIL_CLOSED:false}
+    cache-seconds: ${AI_MODERATION_CACHE_SECONDS:86400}
 
 # Knife4j
 springdoc:
   api-docs:
     path: /api-docs
+    enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:
     path: /swagger-ui.html
+    enabled: ${API_DOCS_ENABLED:false}
 
 server:
   port: 8080
+  max-http-request-header-size: ${MAX_HTTP_REQUEST_HEADER_SIZE:16KB}
+  tomcat:
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:500}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:100}
+    connection-timeout: ${TOMCAT_CONNECTION_TIMEOUT:10s}
+    keep-alive-timeout: ${TOMCAT_KEEP_ALIVE_TIMEOUT:20s}
+    max-keep-alive-requests: ${TOMCAT_MAX_KEEP_ALIVE_REQUESTS:100}
+    max-http-form-post-size: ${TOMCAT_MAX_HTTP_FORM_POST_SIZE:4MB}
+    max-swallow-size: ${TOMCAT_MAX_SWALLOW_SIZE:8MB}
+    threads:
+      max: ${TOMCAT_THREADS_MAX:200}
+      min-spare: ${TOMCAT_THREADS_MIN_SPARE:10}
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,image/svg+xml
 
 app:
+  max-json-bytes: ${MAX_JSON_BYTES:4194304}
+  rate-limit:
+    require-redis: ${RATE_LIMIT_REQUIRE_REDIS:false}
+  email:
+    # Local work uses console mode and returns a visibly labelled development
+    # code. Tencent Cloud production must set EMAIL_DELIVERY_MODE=smtp.
+    delivery-mode: ${EMAIL_DELIVERY_MODE:console}
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    require-redis: ${EMAIL_REQUIRE_REDIS:false}
+    code-secret: ${EMAIL_CODE_SECRET:${JWT_SECRET:change-this-in-production}}
   upload-dir: ${UPLOAD_DIR:uploads}
+  media-cache-seconds: ${MEDIA_CACHE_SECONDS:604800}
+  media-signing-secret: ${MEDIA_SIGNING_SECRET:${JWT_SECRET:change-this-in-production}}
+  media-signature-seconds: ${MEDIA_SIGNATURE_SECONDS:120}
+  cookie-secure: ${COOKIE_SECURE:false}
+  admin-username: ${ADMIN_USERNAME:}
+  upload:
+    max-image-mb: ${UPLOAD_MAX_IMAGE_MB:8}
+    max-video-mb: ${UPLOAD_MAX_VIDEO_MB:80}
+    max-video-duration-seconds: ${UPLOAD_MAX_VIDEO_DURATION_SECONDS:300}
+    video-processing-timeout-seconds: ${VIDEO_PROCESSING_TIMEOUT_SECONDS:900}
+    max-per-hour: ${UPLOAD_MAX_PER_HOUR:60}
+    min-free-disk-mb: ${UPLOAD_MIN_FREE_DISK_MB:5120}
+    video-probe-enabled: ${VIDEO_PROBE_ENABLED:true}
+    optimize-mp4: ${OPTIMIZE_MP4:true}
+    ffprobe-command: ${FFPROBE_COMMAND:ffprobe}
+    ffmpeg-command: ${FFMPEG_COMMAND:ffmpeg}
+    admin-max-image-mb: ${UPLOAD_ADMIN_MAX_IMAGE_MB:20}
+    admin-max-video-mb: ${UPLOAD_ADMIN_MAX_VIDEO_MB:120}
+  quota:
+    daily-upload-mb: ${QUOTA_DAILY_UPLOAD_MB:160}
+    total-upload-mb: ${QUOTA_TOTAL_UPLOAD_MB:500}
+    daily-article-creates: ${QUOTA_DAILY_ARTICLE_CREATES:10}
+    daily-publications: ${QUOTA_DAILY_PUBLICATIONS:5}
+  media-cleanup:
+    enabled: ${MEDIA_CLEANUP_ENABLED:true}
+    interval-ms: ${MEDIA_CLEANUP_INTERVAL_MS:300000}
+    orphan-scan-cron: ${MEDIA_ORPHAN_SCAN_CRON:0 20 3 * * *}
+  abuse:
+    hash-secret: ${ABUSE_HASH_SECRET:${JWT_SECRET:change-this-in-production}}
+    register-ip-limit-24h: ${REGISTER_IP_LIMIT_24H:3}
+    register-device-limit-24h: ${REGISTER_DEVICE_LIMIT_24H:2}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://192.168.0.102:3000}

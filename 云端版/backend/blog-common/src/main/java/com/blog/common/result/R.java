@@ -3,7 +3,10 @@ package com.blog.common.result;
 import lombok.Data;
 
 /**
- * 统一响应体
+ * 全站统一响应信封。
+ *
+ * <p>{@code code} 表示结果类别，{@code message} 面向用户，{@code data} 承载业务数据，
+ * {@code timestamp} 便于排查时关联客户端与服务端日志。前端 api.ts 因此只需集中解析一次。</p>
  */
 @Data
 public class R<T> {
