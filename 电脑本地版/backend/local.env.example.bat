@@ -6,5 +6,5 @@ set DB_PASSWORD=replace-with-your-database-password
 set JWT_SECRET=replace-with-at-least-48-random-characters
 set DEEPSEEK_API_KEY=replace-with-a-new-api-key
 set ADMIN_USERNAME=replace-with-an-existing-account
-set CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+set CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://192.168.0.101:3000,http://192.168.0.102:3000,http://192.168.0.103:3000,http://192.168.0.104:3000,http://192.168.0.105:3000
 set COOKIE_SECURE=false
