@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starwrite-shell-v9';
+const CACHE_NAME = 'starwrite-shell-v10';
 const PRECACHE = [
   '/offline',
   '/editor/new',

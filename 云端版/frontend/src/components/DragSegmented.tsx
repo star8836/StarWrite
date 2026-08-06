@@ -70,6 +70,7 @@ export default function DragSegmented<T extends string>({ options, value, onChan
 
   useEffect(() => {
     snapToValue();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(snapToValue);
     if (rootRef.current) observer.observe(rootRef.current);
     return () => observer.disconnect();
@@ -118,11 +119,15 @@ export default function DragSegmented<T extends string>({ options, value, onChan
     const hasOverflow = event.currentTarget.scrollWidth > event.currentTarget.clientWidth + 1;
     // 溢出时：从当前白色选中项起拖为“滑动选择”，从其他位置拖为“滚动目录”。
     gestureModeRef.current = scrollable && hasOverflow && pressedButton?.dataset.segment !== value ? 'scroll' : 'select';
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // 部分移动端 WebView 不支持指针捕获，回退到 click 激活。
+    }
   }
 
   function pointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (typeof event.currentTarget.hasPointerCapture === 'function' && !event.currentTarget.hasPointerCapture(event.pointerId)) return;
     if (!draggingRef.current && Math.abs(event.clientX - startXRef.current) < 5) return;
     if (!draggingRef.current) {
       draggingRef.current = true;
@@ -137,19 +142,31 @@ export default function DragSegmented<T extends string>({ options, value, onChan
 
   function pointerUp(event: React.PointerEvent<HTMLDivElement>) {
     const wasDragging = draggingRef.current;
+    const hadCapture = typeof event.currentTarget.hasPointerCapture === 'function' && event.currentTarget.hasPointerCapture(event.pointerId);
     draggingRef.current = false;
     setDragging(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    suppressClickRef.current = true;
+    if (hadCapture) {
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch {}
+    }
+    if (hadCapture) suppressClickRef.current = true;
     if (!wasDragging) {
       const next = valueFromPointer(event.clientX);
       if (next) activateOption(next);
     }
-    setTimeout(() => { suppressClickRef.current = false; }, 0);
+    if (hadCapture) setTimeout(() => { suppressClickRef.current = false; }, 0);
   }
 
   function activateOption(optionValue: T) {
     onChange(optionValue);
+    requestAnimationFrame(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      const button = root.querySelector(`[data-segment="${optionValue}"]`) as HTMLElement | null;
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      const rootRect = root.getBoundingClientRect();
+      setIndicator({ left: rect.left - rootRect.left + root.scrollLeft, width: rect.width });
+    });
     if (scrollable) {
       requestAnimationFrame(() => {
         const button = rootRef.current?.querySelector(`[data-segment="${optionValue}"]`) as HTMLElement | null;
@@ -160,6 +177,6 @@ export default function DragSegmented<T extends string>({ options, value, onChan
 
   return <div ref={rootRef} className={`drag-segmented ${scrollable ? 'is-scrollable' : ''} ${dragging ? 'is-dragging' : ''} ${className}`} role="tablist" aria-label={ariaLabel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { draggingRef.current = false; setDragging(false); }}>
     <span className="drag-segmented-indicator" style={{ transform: `translate3d(${indicator.left}px,0,0)`, width: indicator.width }} />
-    {options.map(option => <button key={option.value} type="button" role="tab" aria-selected={value === option.value} aria-label={option.ariaLabel} data-segment={option.value} className={value === option.value ? 'active' : ''} onClick={event => { if (suppressClickRef.current) return; if (event.detail === 0) activateOption(option.value); }}>{option.label}</button>)}
+    {options.map(option => <button key={option.value} type="button" role="tab" aria-selected={value === option.value} aria-label={option.ariaLabel} data-segment={option.value} className={value === option.value ? 'active' : ''} onClick={event => { if (suppressClickRef.current) return; activateOption(option.value); }}>{option.label}</button>)}
   </div>;
 }

@@ -1012,6 +1012,7 @@ html { background-color:var(--bg); color:var(--text); scrollbar-gutter:stable; }
 .drag-segmented-indicator { position:absolute; z-index:1; top:3px; bottom:3px; left:0; border-radius:8px; background:var(--card); box-shadow:0 2px 8px rgba(40,36,30,.08); transition:transform .2s cubic-bezier(.22,.61,.36,1),width .2s cubic-bezier(.22,.61,.36,1); will-change:transform,width; backface-visibility:hidden; pointer-events:none; }
 .drag-segmented.is-dragging .drag-segmented-indicator { transition:none; box-shadow:0 5px 14px rgba(40,36,30,.14); }
 .drag-segmented button { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; gap:5px; height:34px; padding:0 15px; border:0; border-radius:8px; color:var(--muted); font-size:14px; white-space:nowrap; background:transparent; }
+.drag-segmented button,.custom-select-trigger,.custom-select-menu button { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .drag-segmented button.active { color:var(--text); }
 .drag-segmented button:active { transform:none!important; }
 .home-tabs { width:300px; }

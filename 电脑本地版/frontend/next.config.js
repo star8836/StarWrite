@@ -21,7 +21,7 @@ const nextConfig = {
   // Prevent a production build from replacing the React chunks used by the
   // running LAN development server.
   distDir: isDevelopment ? '.next-dev' : '.next',
-  allowedDevOrigins: ['127.0.0.1', 'localhost', '192.168.0.102'],
+  allowedDevOrigins: ['127.0.0.1', 'localhost', '0.0.0.0', '192.168.0.101', '192.168.0.102', '192.168.0.103', '192.168.0.104', '192.168.0.105'],
   experimental: {
     // Next.js buffers rewritten request bodies and otherwise truncates them at 10 MB.
     // Keep this above the trusted administrator upload range; ordinary-user quotas
