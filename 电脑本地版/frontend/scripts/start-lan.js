@@ -49,7 +49,7 @@ const server = spawn(process.execPath, [join(standaloneRoot, 'server.js')], {
   env: {
     ...process.env,
     NODE_ENV: 'production',
-    HOSTNAME: process.env.HOSTNAME || '0.0.0.0',
+    HOSTNAME: process.env.STARWRITE_HOST || '0.0.0.0',
     PORT: port,
   },
   stdio: 'inherit',
