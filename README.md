@@ -135,13 +135,21 @@ StarWrite 的核心亮点是“文章版本管理”：一篇文章不是单一�
 
 5. 启动前端：
 
+   当前电脑开发调试：
+
    ```bash
    cd 电脑本地版/frontend
    npm install
    npm run dev
    ```
 
-6. 打开 `http://localhost:3000`。
+   手机或其他局域网设备访问（推荐生产模式）：
+
+   ```bash
+   npm run start:lan
+   ```
+
+6. 电脑打开 `http://localhost:3000`；手机与电脑连接同一 Wi-Fi 后，打开 `http://电脑的局域网IP:3000`。开发模式脚本较大且依赖热更新，不建议用于手机访问。
 
 ## 服务器部署
 
